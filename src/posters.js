@@ -1,4 +1,5 @@
 import { character, personalStickers, sticker } from './art.js';
+import { drawPosterQr } from './poster-qr.js';
 
 export const posters = {
   a: { name:'年度人格身份证', height:1350, label:'4:5' },
@@ -131,8 +132,10 @@ export async function makePoster(model, variant, url='') {
   box(ctx,37,37,1006,template.height-74,paper);
   box(ctx,89,78,610,54,ink);
   write(ctx,`年末纪念册  /  ${template.name}`,109,87,{size:30,color:paper});
-  write(ctx,person.name,88,153,{size:69,weight:900,width:900});
-  write(ctx,person.english,91,258,{size:36,family:display});
+  write(ctx,person.name,88,153,{size:69,weight:900,width:675});
+  write(ctx,person.english,91,258,{size:36,width:675,family:display});
+  write(ctx,'扫码测试',887,52,{size:21,align:'center'});
+  drawPosterQr(ctx,784,81);
   const tieNames = model.tieNames ?? [];
   if (ties.length && tieNames.length) {
     write(ctx,'并列倾向 · '+tieNames.join(' / '),91,306,{size:24,width:893});
