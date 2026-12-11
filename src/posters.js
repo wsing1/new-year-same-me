@@ -117,7 +117,7 @@ function portrait(ctx, art, badge, person, y, height, size) {
 
 export async function makePoster(model, variant, url='') {
   const template = posters[variant];
-  const { person, tags, badges, ties } = model;
+  const { person, tags, badges, tieSummary } = model;
   const index = person.number - 1;
   const [art, badge] = await Promise.all([
     picture(character(person.art)), picture(sticker(personalStickers[index],'#fff8e7'))
@@ -136,9 +136,8 @@ export async function makePoster(model, variant, url='') {
   write(ctx,person.english,91,258,{size:36,width:675,family:display});
   write(ctx,'扫码测试',887,52,{size:21,align:'center'});
   drawPosterQr(ctx,784,81);
-  const tieNames = model.tieNames ?? [];
-  if (ties.length && tieNames.length) {
-    write(ctx,'并列倾向 · '+tieNames.join(' / '),91,306,{size:24,width:893});
+  if (tieSummary) {
+    write(ctx,'并列倾向 · '+tieSummary,91,306,{size:24,width:893});
   }
   if (variant === 'b') {
     portrait(ctx,art,badge,person,378,452,418);

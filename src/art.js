@@ -67,6 +67,27 @@ export function sticker(name, color='#ffe34d', css='') {
   return `<svg class="${css}" aria-hidden="true" viewBox="0 0 40 40" fill="${color}" stroke="#191919" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">${icons[name] ?? icons.star}</svg>`;
 }
 
+// The question illustrations are ordinary objects. The character artwork appears after the reveal.
+const quizObjects = {
+  battery:'<rect x="24" y="15" width="32" height="55" rx="5"/><path d="M34 15V9h12v6M43 25l-9 14h11l-7 14"/>',
+  checklist:'<rect x="20" y="12" width="41" height="58" rx="3"/><path d="M27 12v58m9-43h16M36 38h16M36 49h16M36 60h10"/>',
+  camera:'<rect x="13" y="19" width="47" height="43" rx="3"/><rect x="23" y="25" width="47" height="43" rx="3"/><circle cx="55" cy="37" r="3"/><path d="m27 60 12-14 8 8 6-6 13 12z"/>',
+  pillow:'<path d="M19 53V39a21 21 0 0 1 42 0v14M21 58h-5a5 5 0 0 1-5-5v-8a5 5 0 0 1 5-5h5zM59 58h5a5 5 0 0 0 5-5v-8a5 5 0 0 0-5-5h-5z"/><path d="M26 30a16 16 0 0 1 28 0"/>',
+  ticket:'<path d="m12 36 39-21 5 9m-42 31 6 11 46-23-4-8"/><path d="m20 43 42-22 5 10a6 6 0 0 0 5 10l5 9-42 22-5-9a6 6 0 0 0-5-10zM51 36l10 19" />',
+  bulb:'<path d="m41 13 5 18 18 5-18 5-5 18-5-18-18-5 18-5zM60 54l3 7 7 2-7 3-3 7-2-7-7-3 7-2zM16 18l7 6m43-11-5 8"/>'
+};
+
+export function quizObject(name) {
+  return `<svg class="quiz-object" viewBox="0 0 80 80" aria-hidden="true" fill="none" stroke="#191919" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path fill="#ffe34d" stroke="none" d="M13 41q2-27 25-30 27-4 31 22 7 29-20 35-34 7-36-27Z"/>${quizObjects[name]}</svg>`;
+}
+
+export const mysterySticker = `<svg class="mystery-sticker" viewBox="0 0 132 118" aria-hidden="true">
+<path d="m15 27 22-9 12-12 17 10 24-5 9 17 20 10-9 18 8 20-20 12-9 17-24-2-17 11-15-16-22-6 3-20-10-17 16-12Z" fill="#191919" transform="translate(3 4)"/>
+<path d="m15 27 22-9 12-12 17 10 24-5 9 17 20 10-9 18 8 20-20 12-9 17-24-2-17 11-15-16-22-6 3-20-10-17 16-12Z" fill="#fff8e7" stroke="#191919" stroke-width="3" stroke-linejoin="round"/>
+<path d="M43 45c1-20 37-23 39-5 2 14-21 16-20 28m0 12v1M25 53l6 2m63 8 7 3m-20 21 3 6" fill="none" stroke="#191919" stroke-width="7" stroke-linecap="round"/>
+</svg>`;
+
+
 export function character(name) {
   const [shape, x, y] = defs[name];
   const legs = ['pot','alarm','flag','moon'].includes(name) ? 'M53 126q0 12-11 17m65-17q0 11 10 16' : 'M57 124q5 12-5 19m50-19q-3 13 9 20';

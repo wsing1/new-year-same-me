@@ -2,8 +2,8 @@ import { questions } from './questions.js';
 import { dimensions } from './weights.js';
 import { people } from './people.js';
 import { describe, isComplete, maximum, countdown } from './scoring.js';
-import { freshDraft, loadDraft, saveDraft, clearDraft, history, saveReport, deleteReport, loadSound, saveSound } from './storage.js';
-import { character, hero, personalStickers, sticker } from './art.js';
+import { freshDraft, loadDraft, saveDraft, clearDraft, history, saveReport, deleteReport, loadCollection, loadSound, saveSound } from './storage.js';
+import { character, hero, personalStickers, sticker, quizObject, mysterySticker } from './art.js';
 import { makePoster, posters } from './posters.js';
 
 const main = document.getElementById('main');
@@ -24,11 +24,11 @@ const soundIcon = () => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none"
 const icon = (name, color, className) => sticker(name,color,className);
 const startButton = (text='测测我的跨年人设！') => `<button class="button primary" type="button" data-action="start">${text}</button>`;
 
-function frame(route) {
+function frame(route, unlocked) {
   header.innerHTML = `<div class="shell head-inner">
     <a href="#/" class="brand" aria-label="NEW YEAR, SAME ME? 首页"><span class="brand-mark">${icon('star','#ffe34d')}</span><span>NEW YEAR,<br>SAME ME?</span></a>
     <nav class="head-nav" aria-label="主要导航">
-      <a href="#/people"${route === 'people' ? ' aria-current="page"' : ''}>人格图鉴</a>
+      ${unlocked.size ? `<a href="#/collection"${route === 'collection' ? ' aria-current="page"' : ''}>我的跨年收藏</a>` : ''}
       <a href="#/history"${route === 'history' ? ' aria-current="page"' : ''}>历史报告</a>
       <button class="sound" type="button" data-action="sound" aria-label="${sound ? '关闭音效' : '开启音效'}" aria-pressed="${sound}">${soundIcon()}</button>
     </nav></div>`;
@@ -36,13 +36,13 @@ function frame(route) {
 }
 
 function typeCard(person) {
-  return `<a class="type-card" href="#/people/${person.id}">
-    <div class="type-art grid" style="--accent:${person.color}"><span class="type-index">NO. ${String(person.number).padStart(2,'0')}</span>
+  return `<a class="type-card" href="#/collection/${person.id}">
+    <div class="type-art grid" style="--accent:${person.color}">
     ${character(person.art)}${icon(personalStickers[person.number-1],'#fff8e7','type-sticker')}</div>
     <div class="type-caption"><h3>${person.name}</h3><span>${person.english}</span></div></a>`;
 }
 
-function home() {
+function home(unlocked) {
   main.className = 'home';
   main.innerHTML = `<section class="hero-wrap">
     <div class="shell hero-layout">
@@ -64,9 +64,9 @@ function home() {
     </div>
   </section>
   <div class="strip" aria-hidden="true"><div class="shell strip-inner"><span>GOODBYE, 2026</span>${icon('spark','#191919')}<span>HELLO, 2027</span>${icon('spark','#191919')}<span>NEW YEAR, SAME ME?</span>${icon('spark','#191919')}<span>GOODBYE, 2026</span></div></div>
-  <section class="cast shell" aria-labelledby="cast-title">
-    <div class="section-head"><div><p class="eyebrow">THE YEARBOOK CAST</p><h2 id="cast-title">跨年人格图鉴</h2></div><a class="button outline" href="#/people">查看全部 16 种人格</a></div>
-    <div class="type-grid">${[people[0],people[2],people[6],people[8]].map(typeCard).join('')}</div>
+  <section class="cast shell" aria-labelledby="cast-title"><div class="mystery-callout">
+    <div><p class="eyebrow">WHO WILL YOU BE?</p><h2 id="cast-title">你会解锁哪个版本的自己？</h2><p>有些答案，要到故事最后才知道。</p>${unlocked.size ? '<a class="text-link" href="#/collection">查看我的跨年收藏</a>' : ''}</div>
+    ${mysterySticker}</div>
   </section>
   <section class="countdown-zone" aria-labelledby="count-title"><div class="shell countdown-inner">
     <div><p class="eyebrow">THE FINAL COUNTDOWN</p><h2 id="count-title">距离 2027</h2></div><div class="clock-wrap" id="clock"></div>
@@ -100,7 +100,7 @@ function quiz(focus = false) {
   const count = answers.filter(answer => answer !== null).length;
   const optionMarkup = item.options.map((text, i) => `<label class="answer">
     <input type="radio" name="answer" value="${i}"${answers[index] === i ? ' checked' : ''}>
-    <span class="answer-ui"><span class="answer-letter">${letters[i]}</span>${item.art ? `<span class="answer-art">${character(item.art[i])}</span>` : ''}<span class="answer-text">${text}</span></span></label>`).join('');
+    <span class="answer-ui"><span class="answer-letter">${letters[i]}</span>${item.art ? `<span class="answer-art">${quizObject(item.art[i])}</span>` : ''}<span class="answer-text">${text}</span></span></label>`).join('');
   main.innerHTML = `<section class="shell quiz-shell">
     <div class="quiz-top"><a class="text-link" href="#/">回首页</a><span>${count} / ${questions.length} 已作答</span></div>
     <div class="progress-wrap"><div class="progress" role="progressbar" aria-label="当前题目" aria-valuemin="1" aria-valuemax="12" aria-valuenow="${index+1}">
@@ -157,13 +157,16 @@ function identity(person, prefix, intro, extra='') {
     ${personArt(person)}</section>`;
 }
 
-function report(id) {
+function report(id, unlocked) {
   const entry = history().find(item => item.id === id);
   if (!entry) return missing('这份报告暂时找不到','可以在这个浏览器的历史报告里查看已保存的结果。');
   const model = describe(entry.answers);
   const { person, tags, badges, normalized, raw, ties } = model;
-  model.tieNames = ties.map(alt => people.find(item=>item.id===alt).name);
-  const tieNote = ties.length ? `<p class="tie">并列倾向 · ${ties.map(alt => `<a href="#/people/${alt}">${people.find(item=>item.id===alt).name}</a>`).join(' / ')}。这些人格的匹配程度相同。</p>` : '';
+  const tieLabels = people.filter(candidate => unlocked.has(candidate.id) && ties.includes(candidate.id)).map(candidate => candidate.name);
+  const hiddenTies = ties.length - tieLabels.length;
+  if (hiddenTies) tieLabels.push(`${hiddenTies} 种神秘倾向`);
+  model.tieSummary = tieLabels.join(' / ');
+  const tieNote = ties.length ? `<p class="tie">并列倾向 · ${model.tieSummary}。这些倾向的匹配分数相同。</p>` : '';
   const fireworks = revealedId === id ? `<div class="fireworks" aria-hidden="true">${Array.from({length:14},(_,i)=>`<span style="--i:${i};--confetti:${dimensions[i%6].color}"></span>`).join('')}</div>` : '';
   revealedId = undefined;
   main.className = 'interior report-page';
@@ -179,9 +182,9 @@ function report(id) {
     <section class="report-panel sticker-panel"><p class="eyebrow">ACHIEVEMENT STICKERS</p><h2>年度成就贴纸</h2><div class="badge-grid">
       ${badges.map((badge,i)=>`<details class="badge" style="--accent:${dimensions[(i+person.number)%6].color}"><summary>${icon(badge.icon,'#fff8e7')}<span>${badge.name}</span></summary><p>${badge.text}</p></details>`).join('')}</div></section>
     <section class="declaration grid" style="--accent:${person.color}"><p class="eyebrow">HELLO, 2027!</p><h2>你的 2027 开年宣言</h2><blockquote>「${person.motto}」</blockquote><p>${person.wish}</p></section>
-    <section class="share-panel" aria-labelledby="share-title"><div><h2 id="share-title">把你的年度报告带走</h2><p>选一款海报，保存为高清 PNG。</p></div>
+    <section class="share-panel" aria-labelledby="share-title"><div><h2 id="share-title">保存我的年度报告</h2><p>选一款海报，保存为高清 PNG。</p></div>
     <div class="poster-options">${Object.entries(posters).map(([key,value])=>`<button type="button" class="button outline" data-poster="${key}"><span>${value.name}</span><small>${value.label}</small></button>`).join('')}</div>
-    <div class="end-actions"><button class="button primary" type="button" data-action="share">分享测试给朋友</button><a class="button outline" href="#/people">查看其他跨年人格</a><button class="button outline" type="button" data-action="restart">再测一次</button></div>
+    <div class="end-actions"><button class="button primary" type="button" data-action="share">分享测试给朋友</button><a class="button outline" href="#/collection">查看我的跨年收藏</a><button class="button outline" type="button" data-action="restart">再测一次</button><a class="button outline" href="#/">返回首页</a></div>
     <p id="share-status" class="storage-note" role="status"></p></section>
     <dialog id="poster-dialog" aria-labelledby="poster-title"><div class="dialog-inner">
       <div class="dialog-head"><h2 id="poster-title">保存我的年度报告</h2><button class="button outline compact" data-action="close-poster" type="button">关闭</button></div>
@@ -190,19 +193,29 @@ function report(id) {
   main.querySelectorAll('[data-poster]').forEach(button => button.addEventListener('click',()=>preview(model,button.dataset.poster)));
 }
 
-function gallery(id) {
-  main.className = 'interior catalog-page';
+const spoilerStamp = `<svg class="spoiler-stamp" viewBox="0 0 300 48" aria-hidden="true"><g transform="translate(0 3) rotate(-2 150 21)"><path d="M6 5 L292 2 L298 36 L3 40 Z" fill="#ff559a" stroke="#191919" stroke-width="2"/><text x="150" y="29" font-size="23" font-weight="900" text-anchor="middle" fill="#191919">NO SPOILERS!</text></g></svg>`;
+
+function collection(id, unlocked) {
+  main.className = 'interior collection-page';
   if (id) {
     const person = people.find(item => item.id === id);
-    if (!person) return missing('这一页找不到了','返回图鉴继续翻阅。');
-    main.innerHTML = `<div class="shell content-shell"><div class="interior-top"><a href="#/people" class="text-link">全部跨年人格</a><span>NO. ${String(person.number).padStart(2,'0')} / 16</span></div>
-      ${identity(person,'THE YEARBOOK CAST',person.intro,`<div class="tag-row">${person.tags.map(tag=>`<span>${tag}</span>`).join('')}</div>`)}
+    main.innerHTML = `<div class="shell content-shell"><div class="interior-top"><a href="#/collection" class="text-link">返回收藏</a><span>已收藏</span></div>
+      ${identity(person,'SECRET CLUB!',person.intro,`<div class="tag-row">${person.tags.map(tag=>`<span>${tag}</span>`).join('')}</div>`)}
       <section class="declaration grid" style="--accent:${person.color}"><p class="eyebrow">HELLO, 2027!</p><h2>开年宣言</h2><blockquote>「${person.motto}」</blockquote><p>${person.wish}</p></section>
-      <div class="end-actions">${startButton()}<a href="#/people" class="button outline">继续逛图鉴</a></div></div>`;
+      <div class="end-actions"><a href="#/collection" class="button outline">继续翻收藏</a><a href="#/" class="button outline">返回首页</a></div></div>`;
     return;
   }
-  main.innerHTML = `<section class="shell content-shell"><div class="section-head page-section-head"><div><p class="eyebrow">THE YEARBOOK CAST</p><h1>全部跨年人格</h1><p>16 位 2026 年末纪念册同学，点开就能认领同款名场面。</p></div>${startButton()}</div>
-    <div class="type-grid">${people.map(typeCard).join('')}</div></section>`;
+  const unlockedCards = people.filter(person => unlocked.has(person.id)).map(typeCard).join('');
+  const mysteryCard = `<div class="type-card locked-card"><div class="type-art grid mystery-art">${mysterySticker}</div>
+    <div class="type-caption"><h3>未解锁</h3><span>神秘角色尚未登场</span></div></div>`;
+  const count = String(unlocked.size).padStart(2,'0');
+  main.innerHTML = `<section class="shell content-shell">
+    <div class="collection-cover">
+      <div class="collection-heading"><p class="display secret-title">SECRET CLUB!</p><h1>我的跨年角色收藏</h1>${spoilerStamp}</div>
+      <p class="collection-count" aria-label="已收藏 ${unlocked.size} 种，共 ${people.length} 种"><span class="display">${count} / ${people.length}</span><span>已收藏</span></p>
+    </div>
+    <div class="type-grid" aria-label="跨年角色收藏">${unlockedCards}${mysteryCard.repeat(people.length - unlocked.size)}</div>
+  </section>`;
 }
 
 function archive() {
@@ -230,8 +243,8 @@ function archive() {
 function about() {
   main.className = 'interior';
   main.innerHTML = `<section class="shell content-shell about-shell"><p class="eyebrow">ABOUT THE YEARBOOK</p><h1>关于这个测试</h1>
-  <div class="report-panel"><h2>2026 年末纪念册</h2><p>12 道固定问题把你的选择加到六个维度，再与 16 种原创人格的倾向匹配。相同答案得到相同结果，完全并列时会一起显示。六维分数是本次答题的倾向值，仅供娱乐。</p>
-  <h2>你的报告留在你的浏览器</h2><p>答题、计分和海报都在设备上处理。答题进度和历史报告保存在浏览器里，你可以随时删除历史记录。清理浏览器数据会一起清除这些记录。</p><h2>跨年以后也能玩</h2><p>倒计时以你设备的本地时间为准。到了 2027 年，测试依然开放。</p></div>
+  <div class="report-panel"><h2>2026 年末纪念册</h2><p>12 道固定问题把你的选择加到六个维度，再与 16 种原创人格的倾向匹配。相同答案得到相同结果，完全并列时会标注同分倾向。六维分数是本次答题的倾向值，仅供娱乐。</p>
+  <h2>你的报告留在你的浏览器</h2><p>答题、计分和海报都在设备上处理。答题进度、历史报告和已获得的跨年角色保存在当前浏览器。你可以随时删除历史记录，已收藏的角色会继续保留。</p><h2>跨年以后也能玩</h2><p>倒计时以你设备的本地时间为准。到了 2027 年，测试依然开放。</p></div>
   <div class="end-actions">${startButton()}</div></section>`;
 }
 
@@ -276,9 +289,15 @@ function route() {
   clearTimeout(idleTimer);
   const dialog = document.getElementById('poster-dialog');
   if (dialog?.open) closePoster(dialog);
-  const [page='', id] = location.hash.replace(/^#\/?/,'').split('/');
-  frame(page);
-  const suffix = { quiz:'正在答题', print:'生成年度报告', people:'人格图鉴', history:'历史报告', r:'年度人格报告', about:'关于这个测试' }[page];
+  let [page='', id] = location.hash.replace(/^#\/?/,'').split('/');
+  const unlocked = loadCollection();
+  if (page === 'people' || (page === 'collection' && (!unlocked.size || (id && !unlocked.has(id))))) {
+    page = unlocked.size ? 'collection' : '';
+    id = undefined;
+    window.history.replaceState(null,'',page ? '#/collection' : '#/');
+  }
+  frame(page, unlocked);
+  const suffix = { quiz:'正在答题', print:'生成年度报告', collection:'我的跨年收藏', history:'历史报告', r:'年度人格报告', about:'关于这个测试' }[page];
   document.title = suffix ? `${suffix} · ${siteTitle}` : `${siteTitle} · NEW YEAR, SAME ME?`;
   switch (page) {
     case 'quiz': if (draft) quiz(); else { launch(); return; } break;
@@ -286,11 +305,11 @@ function route() {
       if (draft && isComplete(draft.answers)) loading();
       else { location.replace('#/'); return; }
       break;
-    case 'people': gallery(id); break;
+    case 'collection': collection(id,unlocked); break;
     case 'history': archive(); break;
-    case 'r': report(id); break;
+    case 'r': report(id,unlocked); break;
     case 'about': about(); break;
-    case '': home(); break;
+    case '': home(unlocked); break;
     default: missing('纪念册里没有这一页','从首页重新翻起。');
   }
   window.scrollTo(0,0);

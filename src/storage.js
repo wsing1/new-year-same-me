@@ -1,10 +1,13 @@
 import { questions } from './questions.js';
-import { isAnswer, isComplete } from './scoring.js';
+import { isAnswer, isComplete, score } from './scoring.js';
+import { people } from './people.js';
 
 const draftKey = 'yearbook27:v1:draft';
 const historyKey = 'yearbook27:v1:history';
+const collectionKey = 'yearbook27:v1:collection';
 const soundKey = 'yearbook27:v1:sound';
 const memory = new Map();
+const personIds = new Set(people.map(({id}) => id));
 
 function read(key) {
   if (memory.has(key)) return memory.get(key);
@@ -52,13 +55,25 @@ export function history() {
   return entries.filter(item => typeof item?.id === 'string' && /^[a-z0-9-]+$/i.test(item.id) && Number.isFinite(item.date) && isComplete(item.answers));
 }
 
+export function loadCollection() {
+  const saved = read(collectionKey);
+  const unlocked = new Set(Array.isArray(saved) ? saved.filter(id => personIds.has(id)) : []);
+  const previousCount = unlocked.size;
+  for (const entry of history().reverse()) unlocked.add(score(entry.answers).id);
+  if (unlocked.size > previousCount) write(collectionKey, [...unlocked]);
+  return unlocked;
+}
+
 export function saveReport(draft) {
   const entries = history();
   if (entries.some(entry => entry.id === draft.id)) return true;
-  return write(historyKey, [{id:draft.id, date:Date.now(), answers:[...draft.answers]}, ...entries]);
+  const persisted = write(historyKey, [{id:draft.id, date:Date.now(), answers:[...draft.answers]}, ...entries]);
+  loadCollection();
+  return persisted;
 }
 
 export function deleteReport(id) {
+  loadCollection();
   return write(historyKey, history().filter(entry => entry.id !== id));
 }
 
