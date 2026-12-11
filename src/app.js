@@ -15,14 +15,15 @@ const siteTitle = '年底了，你是什么人设？';
 let draft = loadDraft();
 let sound = loadSound();
 let audioContext;
-let timer, machineTimer, idleTimer;
-let revealedId;
+let timer, machineTimer, idleTimer, collectionTimer;
+let revealedReport;
 let yearClicks = 0;
 let posterRequest = 0;
 
 const soundIcon = () => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3z"/>${sound ? '<path d="M15 8a5 5 0 0 1 0 8m3-11a9 9 0 0 1 0 14"/>' : '<path d="m16 10 5 5m0-5-5 5"/>'}</svg>`;
 const icon = (name, color, className) => sticker(name,color,className);
 const startButton = (text='测测我的跨年人设！') => `<button class="button primary" type="button" data-action="start">${text}</button>`;
+const collectionProgress = count => `${String(count).padStart(2,'0')} / ${people.length}`;
 
 function frame(route, unlocked) {
   header.innerHTML = `<div class="shell head-inner">
@@ -167,11 +168,14 @@ function report(id, unlocked) {
   if (hiddenTies) tieLabels.push(`${hiddenTies} 种神秘倾向`);
   model.tieSummary = tieLabels.join(' / ');
   const tieNote = ties.length ? `<p class="tie">并列倾向 · ${model.tieSummary}。这些倾向的匹配分数相同。</p>` : '';
-  const fireworks = revealedId === id ? `<div class="fireworks" aria-hidden="true">${Array.from({length:14},(_,i)=>`<span style="--i:${i};--confetti:${dimensions[i%6].color}"></span>`).join('')}</div>` : '';
-  revealedId = undefined;
+  const justRevealed = revealedReport?.id === id;
+  const newlyCollected = justRevealed && !revealedReport.previousCollection.has(person.id);
+  const alreadyCollected = justRevealed && !newlyCollected;
+  const fireworks = justRevealed ? `<div class="fireworks" aria-hidden="true">${Array.from({length:14},(_,i)=>`<span style="--i:${i};--confetti:${dimensions[i%6].color}"></span>`).join('')}</div>` : '';
+  revealedReport = undefined;
   main.className = 'interior report-page';
   main.innerHTML = `<div class="shell report-shell">
-    <div class="interior-top"><a class="text-link" href="#/history">历史报告</a><span>2026 年度人格报告</span></div>
+    <div class="interior-top"><a class="text-link" href="#/history">历史报告</a><div class="report-meta"><span>2026 年度人格报告</span>${alreadyCollected ? '<span class="already-collected">已收藏</span>' : ''}</div></div>
     ${fireworks}${identity(person,'YOUR 2026 PERSONA',person.intro,`<div class="tag-row">${tags.map(tag=>`<span>${tag}</span>`).join('')}</div>${tieNote}`)}
     <div class="report-grid">
       <section class="report-panel"><p class="eyebrow">STATUS CHECK</p><h2>年度精神状态</h2><p class="mood">${person.mood}</p>
@@ -186,11 +190,24 @@ function report(id, unlocked) {
     <div class="poster-options">${Object.entries(posters).map(([key,value])=>`<button type="button" class="button outline" data-poster="${key}"><span>${value.name}</span><small>${value.label}</small></button>`).join('')}</div>
     <div class="end-actions"><button class="button primary" type="button" data-action="share">分享测试给朋友</button><a class="button outline" href="#/collection">查看我的跨年收藏</a><button class="button outline" type="button" data-action="restart">再测一次</button><a class="button outline" href="#/">返回首页</a></div>
     <p id="share-status" class="storage-note" role="status"></p></section>
+    ${newlyCollected ? `<p id="collection-announcement" class="collection-announcement" role="status"></p>
+    <aside class="collection-feedback" aria-labelledby="new-role-title" hidden>
+      <div class="collection-feedback-heading"><h2 id="new-role-title">${icon('spark','#ffe34d')}新角色已收藏</h2><button class="collection-dismiss" type="button" data-action="dismiss-collection" aria-label="关闭收藏提示">×</button></div>
+      <div class="collection-feedback-actions"><p>收藏进度 <strong class="display">${collectionProgress(unlocked.size)}</strong></p><a class="button outline compact" href="#/collection">查看收藏</a></div>
+    </aside>` : ''}
     <dialog id="poster-dialog" aria-labelledby="poster-title"><div class="dialog-inner">
       <div class="dialog-head"><h2 id="poster-title">保存我的年度报告</h2><button class="button outline compact" data-action="close-poster" type="button">关闭</button></div>
       <div id="poster-content" aria-live="polite"></div></div></dialog>
   </div>`;
   main.querySelectorAll('[data-poster]').forEach(button => button.addEventListener('click',()=>preview(model,button.dataset.poster)));
+  if (newlyCollected) {
+    const feedback = main.querySelector('.collection-feedback');
+    const announcement = document.getElementById('collection-announcement');
+    collectionTimer = setTimeout(() => {
+      feedback.hidden = false;
+      announcement.textContent = `新角色已收藏，已收藏 ${unlocked.size} 种，共 ${people.length} 种。`;
+    },1450);
+  }
 }
 
 const spoilerStamp = `<svg class="spoiler-stamp" viewBox="0 0 300 48" aria-hidden="true"><g transform="translate(0 3) rotate(-2 150 21)"><path d="M6 5 L292 2 L298 36 L3 40 Z" fill="#ff559a" stroke="#191919" stroke-width="2"/><text x="150" y="29" font-size="23" font-weight="900" text-anchor="middle" fill="#191919">NO SPOILERS!</text></g></svg>`;
@@ -208,11 +225,10 @@ function collection(id, unlocked) {
   const unlockedCards = people.filter(person => unlocked.has(person.id)).map(typeCard).join('');
   const mysteryCard = `<div class="type-card locked-card"><div class="type-art grid mystery-art">${mysterySticker}</div>
     <div class="type-caption"><h3>未解锁</h3><span>神秘角色尚未登场</span></div></div>`;
-  const count = String(unlocked.size).padStart(2,'0');
   main.innerHTML = `<section class="shell content-shell">
     <div class="collection-cover">
       <div class="collection-heading"><p class="display secret-title">SECRET CLUB!</p><h1>我的跨年角色收藏</h1>${spoilerStamp}</div>
-      <p class="collection-count" aria-label="已收藏 ${unlocked.size} 种，共 ${people.length} 种"><span class="display">${count} / ${people.length}</span><span>已收藏</span></p>
+      <p class="collection-count" aria-label="已收藏 ${unlocked.size} 种，共 ${people.length} 种"><span class="display">${collectionProgress(unlocked.size)}</span><span>已收藏</span></p>
     </div>
     <div class="type-grid" aria-label="跨年角色收藏">${unlockedCards}${mysteryCard.repeat(people.length - unlocked.size)}</div>
   </section>`;
@@ -275,10 +291,11 @@ function finish() {
   if (!draft || !isComplete(draft.answers)) return;
   clearInterval(machineTimer);
   const id = draft.id;
+  const previousCollection = loadCollection();
   saveReport(draft);
   clearDraft();
   draft = null;
-  revealedId = id;
+  revealedReport = { id, previousCollection };
   playSound(660);
   location.hash = '#/r/'+id;
 }
@@ -287,6 +304,7 @@ function route() {
   clearInterval(timer);
   clearInterval(machineTimer);
   clearTimeout(idleTimer);
+  clearTimeout(collectionTimer);
   const dialog = document.getElementById('poster-dialog');
   if (dialog?.open) closePoster(dialog);
   let [page='', id] = location.hash.replace(/^#\/?/,'').split('/');
@@ -435,6 +453,10 @@ document.addEventListener('click', event => {
   if (action === 'skip') finish();
   if (action === 'share') void share();
   if (action === 'close-poster') closePoster(document.getElementById('poster-dialog'));
+  if (action === 'dismiss-collection') {
+    btn.closest('.collection-feedback').hidden = true;
+    main.focus({preventScroll:true});
+  }
   if (action === 'sound') {
     sound = !sound;
     saveSound(sound);
